@@ -4,6 +4,7 @@ from contextlib import closing
 from pathlib import Path
 from retrieval.pilot import search as rank
 from retrieval.ranking import best
+from retrieval.pageviews import lookup
 
 
 def retrieve(field, query):
@@ -188,6 +189,7 @@ def get_pageview():
       return jsonify(res)
     # BEGIN SOLUTION
 
+    res = lookup(os.getenv("IR_VIEWS_DB", "views.sqlite"), wiki_ids)
     # END SOLUTION
     return jsonify(res)
 
