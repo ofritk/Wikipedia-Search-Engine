@@ -1,3 +1,16 @@
+import os
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from retrieval.pilot import search as rank
+
+
+def retrieve(field, query):
+    path = Path(os.environ.get("IR_DB", "pilot.sqlite")).resolve()
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        return rank(db, field, query)
+
+
 from flask import Flask, request, jsonify
 
 class MyFlaskApp(Flask):
@@ -30,6 +43,7 @@ def search():
     if len(query) == 0:
       return jsonify(res)
     # BEGIN SOLUTION
+    res = retrieve("body", query)
 
     # END SOLUTION
     return jsonify(res)
@@ -55,6 +69,7 @@ def search_body():
     if len(query) == 0:
       return jsonify(res)
     # BEGIN SOLUTION
+    res = retrieve("body", query)
 
     # END SOLUTION
     return jsonify(res)
@@ -85,6 +100,7 @@ def search_title():
     if len(query) == 0:
       return jsonify(res)
     # BEGIN SOLUTION
+    res = retrieve("title", query)
 
     # END SOLUTION
     return jsonify(res)
@@ -115,6 +131,7 @@ def search_anchor():
     if len(query) == 0:
       return jsonify(res)
     # BEGIN SOLUTION
+    res = retrieve("anchor", query)
     
     # END SOLUTION
     return jsonify(res)
@@ -176,4 +193,4 @@ def run(**options):
 
 if __name__ == '__main__':
     # run the Flask RESTful API, make the server publicly available (host='0.0.0.0') on port 8080
-    app.run(host='0.0.0.0', port=8080, debug=True)
+    app.run(host='0.0.0.0', port=8080, debug=False)
