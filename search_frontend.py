@@ -5,6 +5,7 @@ from pathlib import Path
 from retrieval.pilot import search as rank
 from retrieval.ranking import best
 from retrieval.pageviews import lookup
+from retrieval.pagerank import lookup_ranks
 
 
 def retrieve(field, query):
@@ -161,6 +162,7 @@ def get_pagerank():
     if len(wiki_ids) == 0:
       return jsonify(res)
     # BEGIN SOLUTION
+    res = lookup_ranks(os.getenv("IR_PR_DB", "ranks.sqlite"), wiki_ids)
 
     # END SOLUTION
     return jsonify(res)
