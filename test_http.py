@@ -61,3 +61,39 @@ class SearchTest(unittest.TestCase):
             self.assertEqual(len(self.query(endpoint,'ocean')),100)
         self.assertEqual(len(self.query('search_title','ocean')),105)
         self.assertEqual(len(self.query('search_anchor','water')),105)
+
+    def test_cosine_baseline(self):
+        with patch.dict(os.environ, IR_MODEL='cosine'):
+            self.assertEqual(self.query('search','moon'), self.query('search_body','moon'))
+
+    def test_bm25_length(self):
+        with patch.dict(os.environ, IR_MODEL='bm25'):
+            self.assertEqual(self.query('search','moon'),[['2','Blue Moon'],['1','Red Moon']])
+            self.assertEqual(self.query('search','water'),[])
+
+    def test_bm25_formula(self):
+        import math
+        from retrieval.ranking import bm25
+        from contextlib import closing
+        with closing(sqlite3.connect(os.environ['IR_DB'])) as db:
+            actual = bm25(db,['red'])
+        expected = math.log(109/1.5)*4.4/(2+1.2*(0.25+0.75*3*108/111))
+        self.assertAlmostEqual(actual[1],expected)
+
+    def test_title_expansion(self):
+        with patch.dict(os.environ, IR_MODEL='bm25_title'):
+            self.assertEqual(self.query('search','red'),[['1','Red Moon'],['3','Red Star']])
+            self.assertEqual(self.query('search','water'),[])
+
+    def test_anchor_expansion(self):
+        with patch.dict(os.environ, IR_MODEL='hybrid'):
+            self.assertEqual(self.query('search','water')[0],['4','Ocean 4'])
+            self.assertEqual(len(self.query('search','water')),100)
+            self.assertEqual(self.query('search','red blue'),self.query('search','red blue blue'))
+
+    def test_required_routes_stay_separate(self):
+        for model in ('cosine','bm25','bm25_title','hybrid'):
+            with patch.dict(os.environ,IR_MODEL=model):
+                self.assertEqual(self.query('search_body','red'),[['1','Red Moon']])
+                self.assertEqual(len(self.query('search_title','red')),2)
+                self.assertEqual(len(self.query('search_anchor','water')),105)

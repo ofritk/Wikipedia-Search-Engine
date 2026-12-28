@@ -3,11 +3,14 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 from retrieval.pilot import search as rank
+from retrieval.ranking import best
 
 
 def retrieve(field, query):
     path = Path(os.environ.get("IR_DB", "pilot.sqlite")).resolve()
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        if field == "best":
+            return best(db, query, os.getenv("IR_MODEL", "hybrid"))
         return rank(db, field, query)
 
 
@@ -43,7 +46,7 @@ def search():
     if len(query) == 0:
       return jsonify(res)
     # BEGIN SOLUTION
-    res = retrieve("body", query)
+    res = retrieve("best", query)
 
     # END SOLUTION
     return jsonify(res)
