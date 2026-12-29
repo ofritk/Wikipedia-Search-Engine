@@ -1,3 +1,25 @@
+import os
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from retrieval.pilot import search as rank
+from retrieval.ranking import best
+from retrieval.pageviews import lookup
+from retrieval.pagerank import lookup_ranks
+
+
+def retrieve(field, query):
+    directory = os.getenv("IR_INDEX_DIR")
+    if directory:
+        from retrieval.engine import open_index
+        return open_index(directory).search(field, query, os.getenv("IR_MODEL", "hybrid"))
+    path = Path(os.environ.get("IR_DB", "pilot.sqlite")).resolve()
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        if field == "best":
+            return best(db, query, os.getenv("IR_MODEL", "hybrid"))
+        return rank(db, field, query)
+
+
 from flask import Flask, request, jsonify
 
 class MyFlaskApp(Flask):
@@ -30,6 +52,7 @@ def search():
     if len(query) == 0:
       return jsonify(res)
     # BEGIN SOLUTION
+    res = retrieve("best", query)
 
     # END SOLUTION
     return jsonify(res)
@@ -55,6 +78,7 @@ def search_body():
     if len(query) == 0:
       return jsonify(res)
     # BEGIN SOLUTION
+    res = retrieve("body", query)
 
     # END SOLUTION
     return jsonify(res)
@@ -85,6 +109,7 @@ def search_title():
     if len(query) == 0:
       return jsonify(res)
     # BEGIN SOLUTION
+    res = retrieve("title", query)
 
     # END SOLUTION
     return jsonify(res)
@@ -115,6 +140,7 @@ def search_anchor():
     if len(query) == 0:
       return jsonify(res)
     # BEGIN SOLUTION
+    res = retrieve("anchor", query)
     
     # END SOLUTION
     return jsonify(res)
@@ -140,6 +166,7 @@ def get_pagerank():
     if len(wiki_ids) == 0:
       return jsonify(res)
     # BEGIN SOLUTION
+    res = lookup_ranks(os.getenv("IR_PR_DB", "ranks.sqlite"), wiki_ids)
 
     # END SOLUTION
     return jsonify(res)
@@ -168,6 +195,7 @@ def get_pageview():
       return jsonify(res)
     # BEGIN SOLUTION
 
+    res = lookup(os.getenv("IR_VIEWS_DB", "views.sqlite"), wiki_ids)
     # END SOLUTION
     return jsonify(res)
 
@@ -176,4 +204,4 @@ def run(**options):
 
 if __name__ == '__main__':
     # run the Flask RESTful API, make the server publicly available (host='0.0.0.0') on port 8080
-    app.run(host='0.0.0.0', port=8080, debug=True)
+    app.run(host='0.0.0.0', port=8080, debug=False)
