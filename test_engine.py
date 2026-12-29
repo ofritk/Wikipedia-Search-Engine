@@ -59,3 +59,12 @@ class EngineTest(unittest.TestCase):
                 Engine(self.path)
         finally:
             file.write_bytes(data)
+
+    def test_combined_routes(self):
+        with patch.dict(os.environ, IR_INDEX_DIR=str(self.path), IR_MODEL='combined'), \
+                patch('retrieval.engine.rerank', side_effect=lambda hits,n: hits[::-1]) as fn, \
+                app.test_client() as client:
+            self.assertEqual(client.get('/search?query=sky').get_json()[0][0],'600')
+            for field in ('title','body','anchor'):
+                self.assertEqual(client.get('/search_'+field+'?query=sky').status_code,200)
+            fn.assert_called_once()

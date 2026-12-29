@@ -9,6 +9,7 @@ import sqlite3
 
 import numpy as np
 
+from .combined import rerank
 from .ranking import MODELS
 from .tokenizer import tokens
 
@@ -92,15 +93,16 @@ class Engine:
             peak = scores.max()
             if peak:
                 scores /= peak
-            for name, weight in [('title', .60), ('anchor', .25)]:
-                if name == 'anchor' and model != 'hybrid':
+            anchor = .40 if model == 'combined' else .25
+            for name, weight in [('title', .60), ('anchor', anchor)]:
+                if name == 'anchor' and model not in ('hybrid', 'combined'):
                     continue
                 for term in terms:
                     scores[self.posting(db, name, term)[:,0]] += weight / len(terms)
         return ranked(scores, 100)
 
     def search(self, field, query, model='hybrid'):
-        if field not in ('best','body','anchor','title') or (field=='best' and model not in MODELS):
+        if field not in ('best','body','anchor','title') or (field=='best' and model not in MODELS + ('combined',)):
             raise ValueError('Unknown search mode')
         terms = Counter(tokens(query))
         if not terms:
@@ -114,6 +116,8 @@ class Engine:
                 marks = ','.join('?' for _ in batch)
                 titles = dict(db.execute(f'SELECT ix,title FROM titles WHERE ix IN ({marks})',batch))
                 result.extend((str(self.ids[ix]), titles[ix]) for ix in batch)
+        if field == 'best' and model == 'combined':
+            return rerank(result, self.n)
         return result
 
 
