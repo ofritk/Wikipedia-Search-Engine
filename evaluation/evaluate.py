@@ -87,6 +87,7 @@ def evaluate_query(base_url, query, true_ids, timeout=35):
         "ap_10": average_precision(true_ids, predicted_ids, 10),
         "quality": results_quality(true_ids, predicted_ids),
         "top_10": results[:10],
+        "ranked_results": results,
     }
 
 
@@ -166,6 +167,9 @@ def save_results(rows, summary, output_dir):
             csv_row = dict(row)
             csv_row["top_10"] = json.dumps(
                 row["top_10"], ensure_ascii=False
+            )
+            csv_row["ranked_results"] = json.dumps(
+                row["ranked_results"], ensure_ascii=False
             )
             writer.writerow(csv_row)
 
