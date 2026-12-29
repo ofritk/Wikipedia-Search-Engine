@@ -9,6 +9,10 @@ from retrieval.pagerank import lookup_ranks
 
 
 def retrieve(field, query):
+    directory = os.getenv("IR_INDEX_DIR")
+    if directory:
+        from retrieval.engine import open_index
+        return open_index(directory).search(field, query, os.getenv("IR_MODEL", "hybrid"))
     path = Path(os.environ.get("IR_DB", "pilot.sqlite")).resolve()
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
         if field == "best":
