@@ -5,30 +5,38 @@ search engine's HTTP API.
 
 ## Setup
 
+```bash
 python3 -m venv ~/.ir-evaluation-venv
 source ~/.ir-evaluation-venv/bin/activate
 python -m pip install -r evaluation/requirements.txt
+python -m evaluation.split_queries
+```
 
 ## Run an experiment
 
 Run from the repository root while the search server is running:
 
+```bash
 python -m evaluation.evaluate \
   --url http://127.0.0.1:8080 \
-  --model cosine \
-  --output evaluation/results/cosine_run1
+  --queries "$HOME/ir-query-splits/dev.json" \
+  --model combined \
+  --output evaluation/results/combined_run1
+```
 
 The model argument labels the experiment. The ranking model must be
 configured separately on the search server.
 
-Use --queries to evaluate a different query JSON file.
+Always specify --queries. Keep holdout.json separate until the model is frozen.
 
 ## Compare experiments
 
+```bash
 python -m evaluation.compare \
   evaluation/results/cosine_run1 \
   evaluation/results/bm25_run1 \
   --output evaluation/comparisons/experiment1
+```
 
 Experiments must use the same query set and timeout.
 

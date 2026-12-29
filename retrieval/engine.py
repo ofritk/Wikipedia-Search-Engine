@@ -64,7 +64,7 @@ class Engine:
             raise ValueError('Invalid posting offset')
         return data[pos:pos+df]
 
-    def score(self, db, field, terms, model):
+    def score(self, db, field, terms, model, anchor_weight=None):
         scores = np.zeros(self.n, dtype=np.float64)
         if field in ('title','anchor'):
             for term in terms:
@@ -94,6 +94,8 @@ class Engine:
             if peak:
                 scores /= peak
             anchor = .40 if model == 'combined' else .25
+            if anchor_weight is not None:
+                anchor = anchor_weight
             for name, weight in [('title', .60), ('anchor', anchor)]:
                 if name == 'anchor' and model not in ('hybrid', 'combined'):
                     continue
@@ -101,7 +103,7 @@ class Engine:
                     scores[self.posting(db, name, term)[:,0]] += weight / len(terms)
         return ranked(scores, 100)
 
-    def search(self, field, query, model='hybrid'):
+    def search(self, field, query, model='hybrid', *, anchor_weight=None):
         if field not in ('best','body','anchor','title') or (field=='best' and model not in MODELS + ('combined',)):
             raise ValueError('Unknown search mode')
         terms = Counter(tokens(query))
@@ -110,7 +112,7 @@ class Engine:
         result = []
         with closing(sqlite3.connect(self.uri, uri=True)) as db:
             db.execute('PRAGMA mmap_size=1073741824')
-            order = self.score(db, field, terms, model)
+            order = self.score(db, field, terms, model, anchor_weight)
             for start in range(0, len(order), 500):
                 batch = order[start:start+500].tolist()
                 marks = ','.join('?' for _ in batch)

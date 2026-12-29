@@ -184,7 +184,7 @@ def main():
     parser.add_argument("--url", required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--queries", default="queries_train.json")
+    parser.add_argument("--queries", required=True, help="Explicit query split JSON file")
     parser.add_argument("--timeout", type=float, default=35)
 
     args = parser.parse_args()
