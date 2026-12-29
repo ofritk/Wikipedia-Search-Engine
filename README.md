@@ -2,9 +2,18 @@
 
 The engine searches 6,348,910 articles from the August 2021 English Wikipedia corpus. Flask serves six HTTP routes. All retrieval data is read locally. The process reuses read-only memory mappings, and each request computes its own results.
 
+## Repository map
+
+Start with `wsgi.py` for the complete engine. It checks the index and selects Combined by default. `search_frontend.py` exposes the HTTP API. Running that file directly without environment variables selects the small SQLite pilot instead. The full search path is `search_frontend.py` → `retrieval/engine.py` → `retrieval/combined.py`.
+
+- `requirements-serve.txt` installs the HTTP runtime. `requirements-build.txt` includes `requirements.txt` and adds the offline indexing dependencies.
+- `evaluation/` contains the split, metrics, HTTP client, model comparisons and offline experiments. `queries_train.json` contains the 30 labeled course queries.
+- Root-level `test_*.py` modules use small fixtures for automated tests. Full-corpus timings require the real index.
+- `inverted_index_gcp.py`, `run_frontend_in_colab.ipynb`, `startup_script_gcp.sh` and `run_frontend_in_gcp.sh` are course reference files. The production engine uses the packed index described below.
+
 ## Serve the full corpus
 
-Use Linux with Python 3.12 and at least 12 GiB free for the serving files. From the repository root, copy the following files into one local directory. The source bucket is `gs://ir-final-project-519009-index`. Access requires permission until the index is published. Each prefix also contains a receipt with object sizes and CRC32C checksums.
+Use Linux with Python 3.12 and at least 12 GiB free for the serving files. From the repository root, copy the following files into one local directory. The source bucket is `gs://ir-final-project-519009-index`. The [public object listing](https://storage.googleapis.com/ir-final-project-519009-index/) is readable without a Google account. Each prefix also contains a receipt with object sizes and CRC32C checksums.
 
 | Prefix | Required files |
 | --- | --- |
@@ -70,10 +79,24 @@ python -m pip install -r requirements-build.txt
 python -m unittest discover -v
 ```
 
-See [evaluation instructions](evaluation/README.md) for splitting queries, measuring HTTP response times and plotting comparisons. Freeze the selected model before evaluating the six held-out queries. To reproduce the offline quality comparisons on the 24 development queries with the local index, run:
+See [evaluation instructions](evaluation/README.md) for splitting queries, measuring HTTP response times and plotting comparisons. Freeze the selected model before evaluating the six held-out queries. To reproduce the offline quality comparisons on the 24 development queries with the local index, run the following command.
 
 ```bash
 python -m evaluation.ablation ./index ./evaluation/results/ablation
 ```
 
 This recomputes the top 100 for each of four anchor weights (0, 0.10, 0.25 and 0.40) and evaluates six reranking variants. The outputs are per-query rankings and a summary CSV. Measure serving latency separately via HTTP.
+
+## Recorded experiments
+
+We selected the model on 24 development queries. Each of five HTTP configurations was measured three times on an e2-standard-4 VM in us-central1-c. Quality is the mean of each query's harmonic mean of P@5 and F1@30. HTTP times include network latency.
+
+| Model | Mean quality | Mean seconds |
+| --- | ---: | ---: |
+| Cosine | 0.1956 | 0.317 |
+| BM25 | 0.3225 | 0.282 |
+| BM25 + title | 0.4099 | 0.291 |
+| Hybrid | 0.4395 | 0.296 |
+| Combined | 0.5043 | 0.303 |
+
+After freezing Combined, we measured mean quality 0.4895 and mean latency 0.342 seconds on six internal holdout queries. The course's hidden test set was unavailable. The report includes qualitative examples and the anchor-weight experiment.
